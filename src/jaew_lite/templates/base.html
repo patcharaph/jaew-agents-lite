@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}jaew-agents-lite{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e3e1db;
+      --accent: #c2410c; --accent-ink: #ffffff; --bubble-in: #dcfce7; --bubble-out: #ffffff;
+      --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161614; --panel: #1f1f1c; --ink: #ecebe6; --muted: #a3a29c; --line: #34332f;
+        --accent: #fb923c; --accent-ink: #1d1d1b; --bubble-in: #14532d; --bubble-out: #26261f;
+        --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink);
+           font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif; }
+    a { color: var(--accent); }
+    header.top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+                 padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+    header.top strong { margin-right: auto; }
+    header.top nav a { margin-left: 12px; text-decoration: none; }
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+    .muted { color: var(--muted); }
+    .demo-note { font-size: 13px; color: var(--muted); }
+    button, .btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+                   border-radius: 8px; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-block; }
+    button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    button.danger { color: var(--bad); }
+    input[type=text], input[type=number], textarea, select { font: inherit; padding: 6px 8px; border-radius: 8px;
+                   border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
+    .pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
+    img.thumb { max-width: 100%; border-radius: 8px; display: block; }
+    {% block style %}{% endblock %}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <strong>jaew-agents-lite <span class="muted">· demo</span></strong>
+    <nav>{% block nav %}<a href="/chat">Mock chat</a><a href="/healthz">Health</a>{% endblock %}</nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

@@ -20,7 +20,13 @@ def test_healthz_does_not_leak_api_key(tmp_path):
     from jaew_lite.main import create_app
 
     fake = "placeholder-not-a-real-key"
-    s = Settings(_env_file=None, database_path=tmp_path / "t.db", openrouter_api_key=fake)
+    s = Settings(
+        _env_file=None,
+        database_path=tmp_path / "t.db",
+        media_dir=tmp_path / "m",
+        run_workers=False,
+        openrouter_api_key=fake,
+    )
     with TestClient(create_app(s)) as c:
         assert fake not in c.get("/healthz").text
     assert fake not in repr(s)
