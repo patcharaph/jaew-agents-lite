@@ -79,10 +79,28 @@ class Orchestrator:
         for name in summary.plan:
             agent = self.specialists[name]
             try:
-                summary.results.append(agent.run(ctx))
+                result = agent.run(ctx)
             except Exception as exc:  # one specialist failing must not stop the others
                 log.exception("agent %s failed", name)
                 ctx.log(name, "run", "error", detail=f"{type(exc).__name__}: {exc}")
+                continue
+            summary.results.append(result)
+            # One summary line per specialist per run, even when there was nothing to do.
+            ctx.log(
+                name,
+                "run",
+                "drafted" if result.drafted else "skipped",
+                inputs=f"assigned by orchestrator: {', '.join(summary.plan)}",
+                detail=(f"drafted approval(s) {', '.join(f'#{i}' for i in result.drafted)} for human review"
+                        if result.drafted else "nothing new to draft")
+                + (f"; {'; '.join(result.notes)}" if result.notes else ""),
+            )
+        ctx.log(
+            self.name,
+            "finish",
+            "drafted" if summary.drafted else "skipped",
+            detail=f"{len(summary.drafted)} new draft(s) waiting in the approval queue; nothing was sent",
+        )
         return summary
 
 

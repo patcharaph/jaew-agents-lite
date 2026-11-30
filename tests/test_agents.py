@@ -217,3 +217,40 @@ def test_agents_package_has_no_path_to_outbound():
                 names = {a.name for a in node.names}
                 assert not (names & forbidden), f"{py.name} imports {names & forbidden}"
     assert not hasattr(AgentContext, "adapters")
+
+
+def test_every_agent_logs_every_run_even_with_nothing_to_do(chat, workers, photo, conn, settings):
+    _deliver(chat, workers, photo)
+    add_flag(conn, "provider_error", "simulated")
+
+    def run_and_collect():
+        before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM activity_log").fetchone()[0]
+        run_agents(settings)
+        return conn.execute("SELECT agent, action, result, detail FROM activity_log WHERE id > ?", (before,)).fetchall()
+
+    first = run_and_collect()
+    runs = {r["agent"]: r["result"] for r in first if r["action"] == "run"}
+    assert runs == {"monitor": "drafted", "ops": "drafted", "content": "drafted"}
+    assert {(r["agent"], r["action"]) for r in first} >= {("orchestrator", "plan"), ("orchestrator", "finish")}
+
+    # Nothing new: the orchestrator logs a plan that assigns only the monitor, and the
+    # monitor still logs its run (as skipped, since its report is unchanged).
+    second = run_and_collect()
+    plan = next(r for r in second if r["action"] == "plan")
+    assert plan["detail"].startswith("run monitor;")
+    assert {r["agent"]: r["result"] for r in second if r["action"] == "run"} == {"monitor": "skipped"}
+    finish = next(r for r in second if r["action"] == "finish")
+    assert finish["result"] == "skipped" and "nothing was sent" in finish["detail"]
+
+
+def test_agent_identity_can_never_send(conn):
+    from jaew_lite.approvals import ApprovalQueue, NotApproved, decide, default_adapters, execute
+
+    aid = ApprovalQueue(conn).draft(kind="social_post", agent="content", title="t", body="b")
+    decide(conn, aid, approve=True, actor="admin")
+    for agent in ("content", "monitor", "ops", "orchestrator"):
+        with pytest.raises(NotApproved, match="not a human"):
+            execute(conn, aid, default_adapters(), actor=agent)
+    assert conn.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 0
+    execute(conn, aid, default_adapters(), actor="admin")
+    assert conn.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 1

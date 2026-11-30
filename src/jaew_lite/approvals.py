@@ -25,6 +25,9 @@ from jaew_lite.redact import redact
 
 KINDS = ("status_report", "social_post", "github_issue")
 
+# Layer 2 agent identities. They may draft, but they can never be the actor that sends.
+AGENT_NAMES = frozenset({"orchestrator", "monitor", "content", "ops"})
+
 
 class NotApproved(Exception):
     pass
@@ -165,7 +168,9 @@ def default_adapters() -> dict[str, OutboundAdapter]:
 def execute(
     conn: sqlite3.Connection, approval_id: int, adapters: dict[str, OutboundAdapter], *, actor: str
 ) -> str:
-    """Perform the outbound action for an APPROVED item, exactly once."""
+    """Perform the outbound action for an APPROVED item, exactly once. Humans only."""
+    if actor.split(":", 1)[0] in AGENT_NAMES or actor.startswith("manual:"):
+        raise NotApproved(f"{actor!r} is not a human approver; agents can only draft")
     try:
         with tx(conn):
             cur = conn.execute(
