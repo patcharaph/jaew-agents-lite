@@ -1,0 +1,62 @@
+{% extends "admin_base.html" %}
+{% from "_state.html" import state_pill %}
+{% block title %}Admin · Job #{{ job.id }}{% endblock %}
+{% block content %}
+<h1>Job #{{ job.id }} {{ state_pill(job.state) }}{% if job.needs_human %} <span class="pill bad">needs human</span>{% endif %}</h1>
+
+{% if job.state == "QC_PENDING" %}
+<div class="panel" style="margin-bottom:16px">
+  <strong>Review before send</strong>
+  <p class="muted">Credits stay reserved until you decide. Approve sends the photo and captures credits. Reject refunds the shop.</p>
+  <form class="inline" method="post" action="/admin/jobs/{{ job.id }}/qc-approve"><button class="primary">Approve &amp; send</button></form>
+  <form class="inline" method="post" action="/admin/jobs/{{ job.id }}/qc-reject">
+    <input type="text" name="reason" required minlength="3" maxlength="300" placeholder="Reason (required)" aria-label="Reject reason">
+    <button class="danger">Reject &amp; refund</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="grid2">
+  <div class="panel">
+    <h2>Input</h2>
+    <img class="thumb" src="/media/{{ job.input_media }}" alt="Input photo">
+  </div>
+  <div class="panel">
+    <h2>Output</h2>
+    {% if job.output_media %}<img class="thumb" src="/media/{{ job.output_media }}" alt="Edited photo">{% else %}<p class="muted">No output.</p>{% endif %}
+    {% if job.caption %}<p>{{ job.caption }}</p>{% endif %}
+  </div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+  <div class="panel">
+    <h2>Details</h2>
+    <table>
+      <tr><th>Shop</th><td>{{ job.shop_id }}</td></tr>
+      <tr><th>Style</th><td>{{ style.label if style else '—' }}</td></tr>
+      <tr><th>Mode</th><td>{{ job.mode or '—' }}</td></tr>
+      <tr><th>Confirmed text</th><td>{{ job.confirmed_fields().values() | join(' · ') or '—' }}</td></tr>
+      <tr><th>Cost (demo)</th><td>{{ job.cost if job.cost is not none else '—' }}</td></tr>
+      <tr><th>AI attempts</th><td>{{ job.attempts }}</td></tr>
+      <tr><th>Error</th><td>{{ job.error or '—' }}</td></tr>
+      <tr><th>Created</th><td class="muted">{{ job.created_at }}</td></tr>
+    </table>
+  </div>
+  <div class="panel">
+    <h2>Credit ledger</h2>
+    <table>
+      <thead><tr><th>Entry</th><th>Amount</th><th>Reason</th></tr></thead>
+      {% for e in ledger %}<tr><td>{{ e['entry_type'] }}</td><td>{{ e['amount'] }}</td><td class="muted">{{ e['reason'] or '' }}</td></tr>
+      {% else %}<tr><td colspan="3" class="muted">No entries (not confirmed).</td></tr>{% endfor %}
+    </table>
+    <h2>Flags</h2>
+    {% for f in flags %}<p><span class="pill {{ 'bad' if f['severity'] == 'error' else 'warn' }}">{{ f['kind'] }}</span> {{ f['detail'] }}</p>
+    {% else %}<p class="muted">None.</p>{% endfor %}
+  </div>
+</div>
+
+<h2>Recent chat with {{ job.shop_id }}</h2>
+<div class="panel">
+  {% for m in messages %}<p><span class="muted">{{ 'shop' if m.direction == 'in' else 'bot' }}:</span> {% if m.kind == 'image' %}[image]{% endif %} {{ m.text or '' }}</p>{% endfor %}
+</div>
+{% endblock %}

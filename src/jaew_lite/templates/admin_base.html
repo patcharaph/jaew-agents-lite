@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block nav %}
+  <a href="/admin/jobs">Jobs</a>
+  <a href="/admin/credits">Credits</a>
+  {% block nav_extra %}{% endblock %}
+  <a href="/admin/settings">Settings</a>
+  <a href="/chat">Mock chat</a>
+{% endblock %}
+{% block style %}
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  h2 { font-size: 16px; margin: 20px 0 8px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .filters a { text-decoration: none; }
+  .filters a.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .table-wrap { overflow-x: auto; }
+  form.inline { display: inline; }
+  .stack { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+  .banner { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--warn); color: var(--warn); margin-bottom: 12px; }
+  .error { color: var(--bad); }
+  pre { white-space: pre-wrap; word-wrap: break-word; background: var(--bg); padding: 10px; border-radius: 8px; border: 1px solid var(--line); }
+  {% block admin_style %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin · Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<div class="panel stack">
+  <h2>Review before send (incident mode)</h2>
+  <p>Currently <strong>{{ 'ON' if review_on else 'OFF' }}</strong>.
+     {% if review_on %}Finished jobs wait in QC_PENDING until a human approves them.{% else %}Jobs that pass auto-checks are delivered automatically (normal path).{% endif %}</p>
+  <form method="post" action="/admin/settings/review-before-send">
+    <input type="hidden" name="on" value="{{ '0' if review_on else '1' }}">
+    <button class="{{ '' if review_on else 'primary' }}">Turn {{ 'OFF' if review_on else 'ON' }}</button>
+  </form>
+  <h2>Environment</h2>
+  <table>
+    <tr><th>AI provider</th><td>{{ provider }}</td></tr>
+    <tr><th>Admin auth</th><td>{{ 'HTTP Basic (JAEW_ADMIN_PASSWORD set)' if admin_auth else 'open (local demo)' }}</td></tr>
+  </table>
+</div>
+{% endblock %}

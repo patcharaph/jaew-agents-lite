@@ -1,0 +1,37 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin · Credits{% endblock %}
+{% block content %}
+<h1>Credits <span class="muted" style="font-size:14px">(demo amounts, not production pricing)</span></h1>
+<div class="grid2">
+  <div class="panel">
+    <h2>Add demo credits</h2>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <form class="stack" method="post" action="/admin/credits/grant">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <label>Shop id <input type="text" name="shop_id" required pattern="[a-z0-9][a-z0-9\-]{0,39}" placeholder="demo-shop"></label>
+      <label>Amount <input type="number" name="amount" min="1" max="100" value="10" required></label>
+      <label>Reason (required) <input type="text" name="reason" required minlength="3" maxlength="200" placeholder="e.g. demo walkthrough"></label>
+      <button class="primary" type="submit">Grant</button>
+    </form>
+    <p class="demo-note">Grants are appended to the ledger with your name and reason. Balances are never edited in place.</p>
+  </div>
+  <div class="panel">
+    <h2>Balances</h2>
+    <table>
+      <thead><tr><th>Shop</th><th>Available</th><th>Reserved</th></tr></thead>
+      {% for shop, b in balances %}<tr><td>{{ shop }}</td><td>{{ b.available }}</td><td>{{ b.held }}</td></tr>
+      {% else %}<tr><td colspan="3" class="muted">No shops yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+<h2>Ledger (latest 50, append-only)</h2>
+<div class="panel table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>When</th><th>Shop</th><th>Entry</th><th>Amount</th><th>Job</th><th>Actor</th><th>Reason</th></tr></thead>
+    {% for e in recent %}
+      <tr><td>{{ e['id'] }}</td><td class="muted">{{ e['created_at'] }}</td><td>{{ e['shop_id'] }}</td><td>{{ e['entry_type'] }}</td><td>{{ e['amount'] }}</td>
+          <td>{% if e['job_id'] %}<a href="/admin/jobs/{{ e['job_id'] }}">#{{ e['job_id'] }}</a>{% endif %}</td><td>{{ e['actor'] }}</td><td class="muted">{{ e['reason'] or '' }}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">Empty.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}
