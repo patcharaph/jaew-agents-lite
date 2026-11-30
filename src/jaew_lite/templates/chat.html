@@ -39,6 +39,12 @@
       <input type="text" name="text" placeholder="Type a message (try: credits)" maxlength="500" aria-label="Message" autocomplete="off">
       <button type="submit">Send</button>
     </form>
+    <form method="post" action="/chat/{{ shop_id }}/postback">
+      <input type="hidden" name="event_id" value="{{ form_event_id }}-credits">
+      <input type="hidden" name="action" value="credits">
+      <input type="hidden" name="label" value="My credits">
+      <button type="submit">My credits</button>
+    </form>
   </div>
 </div>
 <script>
