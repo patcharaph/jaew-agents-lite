@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     lease_seconds: float = 60.0
     max_upload_bytes: int = 10 * 1024 * 1024
 
+    # Layer 2 agents. SPEC.md is read before every run; default is the repo root copy.
+    spec_path: Path | None = None
+    agents_interval_seconds: float = 0  # 0 = only run from the admin button / CLI
+
     # Optional HTTP Basic auth for /admin. Unset = open (fine for a local demo bound to 127.0.0.1).
     admin_user: str = "admin"
     admin_password: SecretStr | None = None

@@ -55,8 +55,9 @@ class Approval:
 class ApprovalQueue:
     """The only thing an agent can do with outbound work: propose it."""
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: sqlite3.Connection, log_suffix: str = "") -> None:
         self._conn = conn
+        self._suffix = f" {log_suffix}" if log_suffix else ""
 
     def draft(
         self,
@@ -85,10 +86,10 @@ class ApprovalQueue:
             ).fetchone()
             if row is None:
                 log_activity(self._conn, agent, f"draft {kind}", "skipped", inputs=inputs,
-                             detail=f"already drafted ({dedupe_key})")
+                             detail=f"already drafted ({dedupe_key}){self._suffix}")
                 return None
             log_activity(self._conn, agent, f"draft {kind}", "drafted", inputs=inputs,
-                         detail=title, approval_id=row["id"])
+                         detail=f"{title}{self._suffix}", approval_id=row["id"])
             return row["id"]
 
 

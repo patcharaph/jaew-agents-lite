@@ -3,10 +3,11 @@
 {% block title %}Admin · Activity{% endblock %}
 {% block content %}
 <h1>Activity log</h1>
+<p class="muted">Agents read SPEC.md, then draft into the <a href="/admin/approvals">approval queue</a>. The hash in [brackets] is the SPEC.md version each step ran under.</p>
 <div class="filters">
   <a class="btn {{ 'active' if not agent }}" href="/admin/activity">All</a>
   {% for a in agents %}<a class="btn {{ 'active' if agent == a }}" href="/admin/activity?agent={{ a | urlencode }}">{{ a }}</a>{% endfor %}
-  {% block activity_actions %}{% endblock %}
+  <form class="inline" method="post" action="/admin/agents/run"><button class="primary">Run agents now</button></form>
 </div>
 <div class="panel table-wrap">
   <table>
