@@ -16,7 +16,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from jaew_lite import credits
 from jaew_lite.activity import recent_activity
 from jaew_lite.approvals import ApprovalQueue, decide, execute, get_approval, list_approvals
-from jaew_lite.config import Settings
+from jaew_lite.config import LOOPBACK_HOSTS, Settings
 from jaew_lite.deps import SHOP_ID_RE, get_conn, get_settings, templates
 from jaew_lite.jobs import get_job
 from jaew_lite.messages import list_messages
@@ -29,11 +29,24 @@ _basic = HTTPBasic(auto_error=False)
 
 
 def require_admin(
+    request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     creds: Annotated[HTTPBasicCredentials | None, Depends(_basic)],
 ) -> str:
-    """Return the admin's name. Open when no password is configured (local demo)."""
+    """Return the admin's name.
+
+    /admin must never be public without JAEW_ADMIN_PASSWORD. With no password set, the
+    admin only answers direct loopback requests. A request that came through a proxy
+    (X-Forwarded-For / Forwarded headers) is refused even if the proxy is on localhost.
+    """
     if settings.admin_password is None:
+        host = request.client.host if request.client else ""
+        proxied = "x-forwarded-for" in request.headers or "forwarded" in request.headers
+        if host not in LOOPBACK_HOSTS or proxied:
+            raise HTTPException(
+                status_code=403,
+                detail="Admin is local-only. Set JAEW_ADMIN_PASSWORD before exposing /admin beyond localhost.",
+            )
         return "admin"
     ok = creds is not None and secrets.compare_digest(
         creds.username.encode(), settings.admin_user.encode()

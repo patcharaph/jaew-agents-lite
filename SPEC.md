@@ -58,7 +58,12 @@
 - **Every Layer 2 outbound action** goes to the approval queue first. That covers a social post, a status report to the team, a GitHub issue, an email, and a message to a shop.
 - Until a human approves it in admin, it has **no side effect**. Agents are not given outbound adapters. Only the admin Approve action can call `execute()`, which sends an approved item at most once.
 - A rejection needs a reason, and a decided item cannot be decided again.
-- Every agent step and every human decision is written to the activity log: time, agent, action, inputs summary, result. The log and the drafts pass through redaction and never contain secrets.
+- Agents may only *draft*, through `ApprovalQueue.draft()`. `execute()` refuses an agent identity as the actor, and only a human's Approve in admin sends.
+- Every agent action is written to the activity log: the orchestrator's plan, each draft (or skipped duplicate), each specialist's run (including "nothing new"), each error, and each human decision and send. A log line records time, agent, action, inputs summary, result and the `SPEC.md` hash. The log and the drafts pass through redaction and never contain secrets.
+- **`/admin` must never be public without `JAEW_ADMIN_PASSWORD`.**
+  - Without a password it answers direct loopback requests only, and proxied requests are refused.
+  - The server refuses to bind a non-loopback host.
+  - A blank value counts as unset.
 
 ## 7. Never add
 
@@ -70,3 +75,4 @@
 - Committed API keys. Ship only `.env.example` with blank placeholders. `.env` is git-ignored, and `tests/test_no_secrets.py` enforces this.
 - A marketing site, video, a second cloud provider, or a second AI-provider abstraction
 - An agent with write access to jobs or credits, or an agent that can send without approval
+- A way to reach `/admin` from outside localhost without `JAEW_ADMIN_PASSWORD`

@@ -13,7 +13,7 @@
   <h2>Environment</h2>
   <table>
     <tr><th>AI provider</th><td>{{ provider }}</td></tr>
-    <tr><th>Admin auth</th><td>{{ 'HTTP Basic (JAEW_ADMIN_PASSWORD set)' if admin_auth else 'open (local demo)' }}</td></tr>
+    <tr><th>Admin auth</th><td>{{ 'HTTP Basic (JAEW_ADMIN_PASSWORD set)' if admin_auth else 'local-only: no password, so /admin answers loopback requests only. Set JAEW_ADMIN_PASSWORD before exposing it.' }}</td></tr>
   </table>
 </div>
 {% endblock %}

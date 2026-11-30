@@ -18,6 +18,24 @@ It is **inspired by a real production LINE bot**, Jaew Jad Jaan (แจ๋วจ
 
 > Rules every agent and contributor follows: **[SPEC.md](SPEC.md)**.
 
+> **Security:** `/admin` grants credits and approves outbound actions. **Never expose it without `JAEW_ADMIN_PASSWORD`.** See [Security](#security).
+
+## Screenshots
+
+All screenshots come from `python -m jaew_lite.demo` with the mock provider and synthetic images. No real shops or photos are shown.
+
+| Mock chat (stands in for LINE) | Approval queue: agent drafts wait for a human |
+|---|---|
+| <img src="docs/screenshots/mock-chat.png" alt="Mock chat: style, text, confirm screen with demo cost, delivered 4:5 image with caption" width="360"> | <img src="docs/screenshots/approval-queue.png" alt="Approval queue listing a social post draft and a GitHub issue draft, both pending"><br><br><img src="docs/screenshots/approval-issue-draft.png" alt="Ops agent GitHub issue draft with evidence, SPEC rules and not-a-band-aid checklist, with Approve and Reject buttons"> |
+
+| Admin: jobs + open flags | Admin: job detail with ledger |
+|---|---|
+| <img src="docs/screenshots/admin-jobs.png" alt="Jobs list with a delivered job and a failed job flagged needs-human"> | <img src="docs/screenshots/admin-job-detail.png" alt="Job detail: input photo, 4:5 output with text band, confirmed text, RESERVE and CONSUME entries"> |
+
+| Activity log: every agent step and human decision | Credits: append-only ledger |
+|---|---|
+| <img src="docs/screenshots/activity-log.png" alt="Activity log with orchestrator plan, monitor/ops/content drafts and runs, and the human approval and send"> | <img src="docs/screenshots/admin-credits.png" alt="Credits page: add demo credits form with required reason, balances, ledger"> |
+
 ## Architecture
 
 ```mermaid
@@ -95,6 +113,8 @@ The database (`data/jaew.db`) is created and migrated automatically on startup. 
 
 Alternatives: `uv run uvicorn jaew_lite.main:app --reload` (the workers start inside the app, too), and `uv run python -m jaew_lite.agents` to run the agent team once from the CLI.
 
+By default the app listens on `127.0.0.1`. `python -m jaew_lite` refuses to bind any other host unless `JAEW_ADMIN_PASSWORD` is set (see [Security](#security)).
+
 ### A two-minute walkthrough
 
 1. In the **mock chat**, send any food photo (JPG/PNG, at least 480px on the short side). You get 10 **demo** credits on first use.
@@ -110,11 +130,12 @@ Alternatives: `uv run uvicorn jaew_lite.main:app --reload` (the workers start in
 uv run pytest
 ```
 
-There are 80+ tests, and none needs an API key or network access. CI runs the same command on Python 3.12 for every PR. Highlights:
+No test needs an API key or network access. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `uv sync --locked` and `uv run pytest` on Python 3.12 for every PR. Highlights:
 
 - **Credit ledger:** reserve → capture, reserve → refund, double-confirm idempotency (at both the intake and ledger level), concurrent confirms can't overspend, and the ledger is append-only (`tests/test_credits.py`, `tests/test_confirm_flow.py`).
 - **Uncertain AI failure:** it is never retried, and a stale `GENERATING` lease is failed for a human instead of being re-run (`tests/test_pipeline.py`).
-- **Approval gate:** drafts are never sent before approval, an approved draft is sent exactly once, a failed send is not marked sent, agents have no import path to the sender, and two agent runs produce zero sends (`tests/test_approval_gate.py`, `tests/test_agents.py`).
+- **Approval gate:** drafts are never sent before approval, an approved draft is sent exactly once, a failed send is not marked sent, agents have no import path to the sender, the send path refuses agent identities, two agent runs produce zero sends, and every agent run is logged (`tests/test_approval_gate.py`, `tests/test_agents.py`).
+- **Admin exposure:** with no password, `/admin` refuses non-loopback and proxied requests, a blank `JAEW_ADMIN_PASSWORD=` counts as unset, and the server refuses a public bind (`tests/test_admin_exposure.py`).
 - **Full mock-chat flow:** photo → style → text → confirm → delivered image, plus credits (`tests/test_pipeline.py`).
 
 ## Configuration
@@ -129,7 +150,8 @@ Everything is optional. See [`.env.example`](.env.example), and copy it to `.env
 | `OPENROUTER_API_KEY` | *(blank)* | Used only if the provider is `openrouter`. Without it, the app falls back to mock |
 | `JAEW_MOCK_FAILURE` | `none` | Demo fault injection: `known`, `known_once`, `uncertain` |
 | `JAEW_REVIEW_BEFORE_SEND` | `false` | Default for incident mode (also switchable in admin) |
-| `JAEW_ADMIN_PASSWORD` | *(blank)* | HTTP Basic auth for `/admin`. Blank means open, which is fine on 127.0.0.1 only |
+| `JAEW_ADMIN_PASSWORD` | *(blank)* | HTTP Basic auth for `/admin` (user `admin`). **Required before `/admin` is reachable from anything but localhost.** Blank means local-only |
+| `JAEW_HOST` / `JAEW_PORT` | `127.0.0.1` / `8000` | Bind address for `python -m jaew_lite`. A non-loopback host requires `JAEW_ADMIN_PASSWORD` |
 | `JAEW_AGENTS_INTERVAL_SECONDS` | `0` | Run the agent team periodically (0 = manual only) |
 | `JAEW_FONT_PATH` | *(none)* | A TTF with Thai glyphs (e.g. Noto Sans Thai) to render Thai text on images |
 
@@ -150,7 +172,7 @@ The webhook (or the mock chat) only *records* the event, with an idempotent `eve
 A connect error or a 503 means nothing was produced, so one retry is safe. A read timeout *after* the request was sent is different: the provider may have generated, and billed for, an image we never received, and retrying could double-generate. Those jobs fail immediately, release the credits, and are flagged `needs_human`. An expired `GENERATING` lease (a worker that died mid-call) is treated the same way.
 
 **An approval gate on agent output.**
-Agents are useful for noticing things and drafting the response. They are risky when they act directly: posting off-brand copy, spamming the team, or filing duplicate tickets. So the agents' only write path is `ApprovalQueue.draft()`. They read the database through a read-only connection and are never given an outbound adapter, and a test fails if agent code imports the send path. The admin's **Approve** is the only caller of `execute()`, which flips `APPROVED → SENT` and sends in one transaction, so an approval is sent at most once. Every step lands in the activity log, with secrets redacted.
+Agents are useful for noticing things and drafting the response. They are risky when they act directly: posting off-brand copy, spamming the team, or filing duplicate tickets. So the agents' only write path is `ApprovalQueue.draft()`. They read the database through a read-only connection and are never given an outbound adapter, A test fails if agent code imports the send path, and `execute()` itself refuses an agent identity as the actor. The admin's **Approve** is the only caller of `execute()`, which flips `APPROVED → SENT` and sends in one transaction, so an approval is sent at most once. Every step lands in the activity log with secrets redacted: the orchestrator's plan, each draft, each specialist's run (including "nothing new"), and each human decision and send.
 
 **A shared `SPEC.md` instead of band-aid fixes.**
 When an agent, or a person, sees a failure, the tempting fix is local: retry this job, loosen this check, add a discount line to this caption. Each local fix can quietly break a product rule. So every agent loads `SPEC.md` before acting and refuses to run without it, and every draft is stamped with the spec's hash. Ops' issue drafts list *which SPEC rules the fix must respect*, plus a "not a band-aid" checklist. Recurring flags become one issue about the pattern, not N symptom tickets.
@@ -180,6 +202,15 @@ Keeping the two layers apart meant the customer path stayed simple and predictab
 - A single written spec stopped well-meant local fixes from eroding the product rules.
 
 **Results.** `[TODO: real metrics — shops onboarded, photos processed, delivery success rate, median time to deliver, cost per image, share of jobs needing a human]`
+
+## Security
+
+- **`/admin` must not be public without `JAEW_ADMIN_PASSWORD`.** The admin can grant credits, approve or reject jobs held for review, and approve agent drafts for sending. It is protected in three ways:
+  - With no password, `/admin` answers **direct loopback requests only** (`127.0.0.1` / `::1`). Requests from other addresses, or with proxy headers (`X-Forwarded-For`, `Forwarded`), get `403`, even if the proxy runs on the same machine.
+  - `python -m jaew_lite` **refuses to start** on a non-loopback `JAEW_HOST` unless a password is set.
+  - A blank `JAEW_ADMIN_PASSWORD=` (as in `.env.example`) counts as *unset*, never as an empty password.
+- Before deploying anywhere reachable, set a strong `JAEW_ADMIN_PASSWORD` and serve over HTTPS. Basic auth sends the password with every request, and the admin forms have no CSRF tokens, so keep `/admin` off the public internet even with a password, if you can (VPN, IP allow-list or SSO proxy).
+- The shop-facing mock chat (`/chat`) is intentionally not behind admin auth. It is a demo stand-in for LINE.
 
 ## Secret scan
 
@@ -216,14 +247,15 @@ src/jaew_lite/
   routes_admin.py    admin: jobs, credits, settings, approvals, outbox, activity
   demo.py            `python -m jaew_lite.demo` seed script
   templates/         Jinja2 pages (no Node, no SPA)
-tests/               pytest, no API key needed
+tests/               pytest, no API key needed (CI: .github/workflows/ci.yml)
+docs/screenshots/    README screenshots (demo seed, synthetic images)
 SPEC.md              master spec: read first
 ```
 
 ## Limitations and next steps
 
 - Single-node SQLite by design, for zero setup. The queue and ledger patterns map directly to Postgres (`FOR UPDATE SKIP LOCKED`, the same append-only ledger).
-- The admin has optional Basic auth only, with no CSRF tokens. It is meant for local use on 127.0.0.1.
+- The admin is local-only without a password, with Basic auth and no CSRF tokens when a password is set. See [Security](#security).
 - Outbound channels are mocks. A real GitHub or social adapter would slot in behind `execute()` and the same gate.
 - The OpenRouter adapter is tested against a mocked transport, not the live API. Model names are configurable placeholders.
 - The agents are rule-based and deterministic. An LLM could draft text behind the existing `TextModel` interface, still bound by `SPEC.md` and the gate.

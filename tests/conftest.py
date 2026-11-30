@@ -30,7 +30,8 @@ def settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def client(settings: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(settings)) as c:
+    # Present as a loopback client: with no admin password, /admin is local-only.
+    with TestClient(create_app(settings), client=("127.0.0.1", 50000)) as c:
         yield c
 
 
