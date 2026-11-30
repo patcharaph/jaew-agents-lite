@@ -1,0 +1,51 @@
+{% extends "admin_base.html" %}
+{% from "_state.html" import state_pill %}
+{% block title %}Admin · Jobs{% endblock %}
+{% block content %}
+<h1>Jobs</h1>
+{% if review_on %}<div class="banner">Review-before-send is <strong>ON</strong>. Finished jobs wait in QC_PENDING for a human. <a href="/admin/jobs?state=QC_PENDING">Review queue</a></div>{% endif %}
+<div class="filters">
+  <a class="btn {{ 'active' if not state }}" href="/admin/jobs">All</a>
+  {% for s in states %}<a class="btn {{ 'active' if state == s }}" href="/admin/jobs?state={{ s }}">{{ s }} · {{ counts.get(s, 0) }}</a>{% endfor %}
+</div>
+<div class="panel table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>Shop</th><th>State</th><th>Style</th><th>Cost</th><th>Updated</th><th></th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr>
+        <td><a href="/admin/jobs/{{ j['id'] }}">{{ j['id'] }}</a></td>
+        <td>{{ j['shop_id'] }}</td>
+        <td>{{ state_pill(j['state']) }}{% if j['needs_human'] %} <span class="pill bad">needs human</span>{% endif %}</td>
+        <td>{{ styles[j['style']].label if j['style'] in styles else '—' }}</td>
+        <td>{{ j['cost'] if j['cost'] is not none else '—' }}</td>
+        <td class="muted">{{ j['updated_at'] }}</td>
+        <td><a href="/admin/jobs/{{ j['id'] }}">Open</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">No jobs yet. Send a photo from the mock chat.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Open flags</h2>
+<div class="panel table-wrap">
+  <table>
+    <thead><tr><th>When</th><th>Kind</th><th>Severity</th><th>Job</th><th>Detail</th><th></th></tr></thead>
+    <tbody>
+    {% for f in flags %}
+      <tr>
+        <td class="muted">{{ f['created_at'] }}</td><td>{{ f['kind'] }}</td>
+        <td><span class="pill {{ 'bad' if f['severity'] == 'error' else 'warn' }}">{{ f['severity'] }}</span></td>
+        <td>{% if f['job_id'] %}<a href="/admin/jobs/{{ f['job_id'] }}">#{{ f['job_id'] }}</a>{% endif %}</td>
+        <td>{{ f['detail'] }}</td>
+        <td><form class="inline" method="post" action="/admin/flags/{{ f['id'] }}/resolve"><button>Resolve</button></form></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No open flags.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

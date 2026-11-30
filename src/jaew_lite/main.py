@@ -11,6 +11,7 @@ from jaew_lite import __version__
 from jaew_lite.config import Settings, get_settings
 from jaew_lite.db import connect, init_db, schema_version
 from jaew_lite.media import MediaStore
+from jaew_lite.routes_admin import router as admin_router
 from jaew_lite.routes_chat import router as chat_router
 from jaew_lite.runtime import review_before_send
 from jaew_lite.worker import Workers
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.media = MediaStore(settings.media_dir)
     app.include_router(chat_router)
+    app.include_router(admin_router)
 
     @app.get("/healthz")
     def healthz() -> dict:

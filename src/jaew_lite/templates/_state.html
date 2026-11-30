@@ -1,0 +1,3 @@
+{%- macro state_pill(s) -%}
+<span class="pill {{ 'ok' if s in ('DELIVERED', 'APPROVED', 'SENT', 'approved', 'drafted') else 'bad' if s in ('FAILED', 'REJECTED', 'SEND_FAILED', 'rejected', 'error') else 'warn' if s in ('QC_PENDING', 'GENERATING', 'QUEUED', 'SENDING', 'PENDING') else '' }}">{{ s }}</span>
+{%- endmacro -%}

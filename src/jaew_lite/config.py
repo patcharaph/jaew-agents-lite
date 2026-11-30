@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     lease_seconds: float = 60.0
     max_upload_bytes: int = 10 * 1024 * 1024
 
+    # Optional HTTP Basic auth for /admin. Unset = open (fine for a local demo bound to 127.0.0.1).
+    admin_user: str = "admin"
+    admin_password: SecretStr | None = None
+
     # Optional TTF/OTF font for the text band (use one with Thai glyphs, e.g. Noto Sans Thai,
     # to render Thai text). Falls back to Pillow's built-in font.
     font_path: Path | None = None
