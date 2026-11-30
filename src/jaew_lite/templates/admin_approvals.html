@@ -1,0 +1,31 @@
+{% extends "admin_base.html" %}
+{% from "_state.html" import state_pill %}
+{% block title %}Admin · Approvals{% endblock %}
+{% block content %}
+<h1>Approval queue</h1>
+<p class="muted">Agents can only draft. Nothing here leaves the system (no post, no message, no GitHub write) until a human approves it.</p>
+<div class="filters">
+  {% for s in statuses %}<a class="btn {{ 'active' if status == s }}" href="/admin/approvals?status={{ s }}">{{ s }} · {{ counts.get(s, 0) }}</a>{% endfor %}
+  <a class="btn {{ 'active' if not status }}" href="/admin/approvals?status=">All</a>
+  <form class="inline" method="post" action="/admin/approvals/sample"><button>Create sample draft</button></form>
+</div>
+<div class="panel table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>Kind</th><th>Agent</th><th>Title</th><th>Status</th><th>Created</th><th></th></tr></thead>
+    <tbody>
+    {% for a in items %}
+      <tr>
+        <td><a href="/admin/approvals/{{ a.id }}">{{ a.id }}</a></td>
+        <td>{{ a.kind }}</td><td>{{ a.agent }}</td>
+        <td>{{ a.title }}</td>
+        <td>{{ state_pill(a.status) }}</td>
+        <td class="muted">{{ a.created_at }}</td>
+        <td><a href="/admin/approvals/{{ a.id }}">{{ 'Review' if a.status == 'PENDING' else 'Open' }}</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">Nothing here.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

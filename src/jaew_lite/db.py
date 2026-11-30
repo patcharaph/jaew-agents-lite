@@ -147,6 +147,54 @@ MIGRATIONS: list[Migration] = [
         );
         """,
     ),
+    (
+        4,
+        f"""
+        -- Layer 2 approval gate. Every outbound action an agent wants is a row here first.
+        CREATE TABLE approvals (
+            id              INTEGER PRIMARY KEY,
+            kind            TEXT NOT NULL CHECK (kind IN ('status_report', 'social_post', 'github_issue')),
+            agent           TEXT NOT NULL,
+            title           TEXT NOT NULL,
+            body            TEXT NOT NULL,
+            payload         TEXT NOT NULL DEFAULT '{{}}',
+            dedupe_key      TEXT UNIQUE,
+            status          TEXT NOT NULL DEFAULT 'PENDING'
+                            CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'SENT', 'SEND_FAILED')),
+            decided_by      TEXT,
+            decision_reason TEXT,
+            decided_at      TEXT,
+            sent_at         TEXT,
+            send_result     TEXT,
+            created_at      TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT},
+            updated_at      TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT}
+        );
+        CREATE INDEX approvals_status_idx ON approvals (status, id);
+
+        -- What actually left the system (mock channels in this demo). One row per approval, at most.
+        CREATE TABLE outbox (
+            id          INTEGER PRIMARY KEY,
+            approval_id INTEGER NOT NULL UNIQUE REFERENCES approvals (id),
+            channel     TEXT NOT NULL,
+            title       TEXT NOT NULL,
+            body        TEXT NOT NULL,
+            created_at  TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT}
+        );
+
+        -- Who did what. Never contains secrets (values pass through redact()).
+        CREATE TABLE activity_log (
+            id             INTEGER PRIMARY KEY,
+            ts             TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT},
+            agent          TEXT NOT NULL,
+            action         TEXT NOT NULL,
+            inputs_summary TEXT NOT NULL DEFAULT '',
+            result         TEXT NOT NULL CHECK (result IN ('drafted', 'approved', 'rejected', 'error', 'skipped')),
+            detail         TEXT NOT NULL DEFAULT '',
+            approval_id    INTEGER REFERENCES approvals (id)
+        );
+        CREATE INDEX activity_log_ts_idx ON activity_log (id DESC);
+        """,
+    ),
 ]
 
 

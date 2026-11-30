@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from jaew_lite import __version__
+from jaew_lite.approvals import default_adapters
 from jaew_lite.config import Settings, get_settings
 from jaew_lite.db import connect, init_db, schema_version
 from jaew_lite.media import MediaStore
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="jaew-agents-lite", version=__version__, lifespan=lifespan)
     app.state.settings = settings
     app.state.media = MediaStore(settings.media_dir)
+    app.state.outbound_adapters = default_adapters()
     app.include_router(chat_router)
     app.include_router(admin_router)
 

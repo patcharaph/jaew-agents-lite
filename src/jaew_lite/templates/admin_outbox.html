@@ -1,0 +1,15 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin · Outbox{% endblock %}
+{% block content %}
+<h1>Outbox <span class="muted" style="font-size:14px">(mock channels: nothing is really posted)</span></h1>
+<p class="muted">Every row here has a matching human approval. Agents have no way to write to this table.</p>
+<div class="panel table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>When</th><th>Channel</th><th>Title</th><th>Approval</th></tr></thead>
+    {% for r in rows %}
+      <tr><td>{{ r['id'] }}</td><td class="muted">{{ r['created_at'] }}</td><td>{{ r['channel'] }}</td><td>{{ r['title'] }}</td>
+          <td><a href="/admin/approvals/{{ r['approval_id'] }}">#{{ r['approval_id'] }}</a></td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Nothing sent yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}
