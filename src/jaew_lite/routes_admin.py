@@ -262,3 +262,12 @@ def activity_page(request: Request, conn: Conn, agent: str | None = None) -> HTM
         "admin_activity.html",
         {"rows": recent_activity(conn, agent=agent or None), "agents": agents, "agent": agent},
     )
+
+
+@router.post("/agents/run")
+def agents_run(settings: AppSettings) -> RedirectResponse:
+    """Run the orchestrator once. Agents only draft; review results in the approval queue."""
+    from jaew_lite.agents import run_agents
+
+    run_agents(settings)
+    return _back("/admin/activity")

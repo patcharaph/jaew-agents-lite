@@ -91,6 +91,18 @@ class Workers:
             self._spawn("chat-loop", self.chat_step),
             self._spawn("generation-loop", self.generation_step),
         ]
+        if self.settings.agents_interval_seconds > 0:
+            self._threads.append(threading.Thread(target=self._agents_loop, name="agents-loop", daemon=True))
+            self._threads[-1].start()
+
+    def _agents_loop(self) -> None:
+        from jaew_lite.agents import run_agents  # agents only draft; nothing is sent from here
+
+        while not self._stop.wait(self.settings.agents_interval_seconds):
+            try:
+                run_agents(self.settings)
+            except Exception:
+                log.exception("agents run failed")
 
     def stop(self, timeout: float = 5.0) -> None:
         self._stop.set()
