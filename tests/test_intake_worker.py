@@ -36,13 +36,12 @@ def test_mock_chat_text_is_acknowledged_by_worker(client, conn, workers):
     assert _events(conn)[0]["status"] == "QUEUED"
     assert workers.drain_chat(conn) == 1
     msgs = list_messages(conn, "shop-a")
-    assert [(m["direction"], m["text"]) for m in msgs] == [
-        ("in", "hi there"),
-        ("out", "Got your message: hi there"),
-    ]
+    assert [m["direction"] for m in msgs] == ["in", "out"]
+    assert msgs[0]["text"] == "hi there"
+    assert "Send a photo" in msgs[1]["text"]
     assert _events(conn)[0]["status"] == "DONE"
     page = client.get("/chat/shop-a").text
-    assert "Got your message: hi there" in page
+    assert "Send a photo" in page
 
 
 def test_mock_chat_photo_upload_is_enqueued_and_served(client, conn, workers, settings):
@@ -115,7 +114,7 @@ def test_background_workers_reply_without_manual_steps(settings):
                 if any(m["direction"] == "out" for m in list_messages(conn, "shop-b")):
                     break
                 time.sleep(0.05)
-            assert any(m["text"] == "Got your message: ping" for m in list_messages(conn, "shop-b"))
+            assert any(m["direction"] == "out" for m in list_messages(conn, "shop-b"))
         finally:
             conn.close()
 

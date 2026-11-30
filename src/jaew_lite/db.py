@@ -83,6 +83,70 @@ MIGRATIONS: list[Migration] = [
         CREATE INDEX messages_shop_idx ON messages (shop_id, id);
         """,
     ),
+    (
+        3,
+        f"""
+        -- One job = one photo. Confirmed text fields are stored exactly as the shop typed them.
+        CREATE TABLE jobs (
+            id            INTEGER PRIMARY KEY,
+            shop_id       TEXT NOT NULL,
+            state         TEXT NOT NULL CHECK (state IN (
+                              'DRAFT', 'AWAITING_CONFIRM', 'QUEUED', 'GENERATING', 'SENDING',
+                              'QC_PENDING', 'DELIVERED', 'FAILED', 'CANCELLED')),
+            input_media   TEXT NOT NULL,
+            style         TEXT,
+            mode          TEXT CHECK (mode IN ('image_only', 'add_text')),
+            shop_name     TEXT,
+            menu_name     TEXT,
+            price_text    TEXT,
+            cost          INTEGER,
+            output_media  TEXT,
+            caption       TEXT,
+            attempts      INTEGER NOT NULL DEFAULT 0,
+            lease_owner   TEXT,
+            lease_until   TEXT,
+            error         TEXT,
+            needs_human   INTEGER NOT NULL DEFAULT 0,
+            confirmed_at  TEXT,
+            delivered_at  TEXT,
+            created_at    TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT},
+            updated_at    TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT}
+        );
+        CREATE INDEX jobs_state_idx ON jobs (state, id);
+        CREATE INDEX jobs_shop_idx ON jobs (shop_id, id);
+
+        -- Append-only credit ledger. Balances are always derived, never stored.
+        CREATE TABLE credit_ledger (
+            id              INTEGER PRIMARY KEY,
+            shop_id         TEXT NOT NULL,
+            entry_type      TEXT NOT NULL CHECK (entry_type IN ('GRANT', 'RESERVE', 'CONSUME', 'RELEASE')),
+            amount          INTEGER NOT NULL CHECK (amount > 0),
+            job_id          INTEGER REFERENCES jobs (id),
+            idempotency_key TEXT NOT NULL UNIQUE,
+            reason          TEXT,
+            actor           TEXT NOT NULL,
+            created_at      TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT}
+        );
+        CREATE INDEX credit_ledger_shop_idx ON credit_ledger (shop_id);
+        CREATE INDEX credit_ledger_job_idx ON credit_ledger (job_id);
+        CREATE TRIGGER credit_ledger_no_update BEFORE UPDATE ON credit_ledger
+        BEGIN SELECT RAISE(ABORT, 'credit_ledger is append-only'); END;
+        CREATE TRIGGER credit_ledger_no_delete BEFORE DELETE ON credit_ledger
+        BEGIN SELECT RAISE(ABORT, 'credit_ledger is append-only'); END;
+
+        -- Things a human (and the Monitor / Ops agents) should look at.
+        CREATE TABLE flags (
+            id          INTEGER PRIMARY KEY,
+            kind        TEXT NOT NULL,
+            severity    TEXT NOT NULL DEFAULT 'warn' CHECK (severity IN ('info', 'warn', 'error')),
+            job_id      INTEGER REFERENCES jobs (id),
+            shop_id     TEXT,
+            detail      TEXT NOT NULL,
+            created_at  TEXT NOT NULL DEFAULT {TS_SQL_DEFAULT},
+            resolved_at TEXT
+        );
+        """,
+    ),
 ]
 
 
