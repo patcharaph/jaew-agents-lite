@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -55,6 +55,19 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("OPENROUTER_API_KEY", "JAEW_OPENROUTER_API_KEY"),
     )
+
+
+    @field_validator("admin_password", "openrouter_api_key", mode="before")
+    @classmethod
+    def _blank_secret_is_unset(cls, v: object) -> object:
+        # `KEY=` copied from .env.example must mean "not set", never "empty password".
+        if v is None:
+            return None
+        raw = v.get_secret_value() if isinstance(v, SecretStr) else str(v)
+        return None if raw.strip() == "" else v
+
+
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 
 def get_settings() -> Settings:

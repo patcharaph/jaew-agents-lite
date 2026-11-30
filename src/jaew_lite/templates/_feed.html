@@ -2,9 +2,9 @@
   <div class="msg {{ m.direction }}" data-id="{{ m.id }}">
     {%- if m.kind == "image" -%}
       <img src="/media/{{ m.media }}" alt="{{ 'Edited photo' if m.direction == 'out' else 'Your photo' }}">
-      {%- if m.text %}<div>{{ m.text }}</div>{% endif -%}
+      {%- if m.text %}<div class="text">{{ m.text }}</div>{% endif -%}
     {%- else -%}
-      {{ m.text }}
+      <div class="text">{{ m.text }}</div>
     {%- endif -%}
     {%- if m.kind == "buttons" %}
       <div class="buttons">

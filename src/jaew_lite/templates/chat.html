@@ -4,7 +4,10 @@
   .chat { max-width: 520px; margin: 0 auto; }
   .feed { display: flex; flex-direction: column; gap: 8px; min-height: 300px; max-height: 65vh;
           overflow-y: auto; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
-  .msg { max-width: 82%; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); white-space: pre-wrap; word-wrap: break-word; }
+  .msg { max-width: 82%; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); word-wrap: break-word; }
+  .msg .text { white-space: pre-wrap; }
+  .msg img { display: block; border-radius: 8px; }
+  .msg img + .text { margin-top: 6px; }
   .msg.in { align-self: flex-end; background: var(--bubble-in); }
   .msg.out { align-self: flex-start; background: var(--bubble-out); }
   .msg .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
