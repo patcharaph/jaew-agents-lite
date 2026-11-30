@@ -18,8 +18,16 @@ class Settings(BaseSettings):
     )
 
     database_path: Path = Path("data/jaew.db")
+    media_dir: Path = Path("data/media")
     review_before_send: bool = False
     ai_provider: Literal["mock", "openrouter"] = "mock"
+
+    # Background workers (chat loop + generation loop). Tests turn this off and
+    # drive the workers step by step.
+    run_workers: bool = True
+    worker_poll_seconds: float = 0.5
+    lease_seconds: float = 60.0
+    max_upload_bytes: int = 10 * 1024 * 1024
 
     # Read from the conventional unprefixed name. SecretStr keeps it out of reprs/logs.
     openrouter_api_key: SecretStr | None = Field(

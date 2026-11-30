@@ -1,0 +1,27 @@
+{% for m in messages %}
+  <div class="msg {{ m.direction }}" data-id="{{ m.id }}">
+    {%- if m.kind == "image" -%}
+      <img src="/media/{{ m.media }}" alt="{{ 'Edited photo' if m.direction == 'out' else 'Your photo' }}">
+      {%- if m.text %}<div>{{ m.text }}</div>{% endif -%}
+    {%- else -%}
+      {{ m.text }}
+    {%- endif -%}
+    {%- if m.kind == "buttons" %}
+      <div class="buttons">
+        {%- for b in m.buttons %}
+        <form method="post" action="/chat/{{ shop_id }}/postback">
+          {#- Deterministic id: tapping the same button twice is one event, not two. -#}
+          <input type="hidden" name="event_id" value="pb-{{ m.id }}-{{ loop.index }}">
+          <input type="hidden" name="action" value="{{ b.action }}">
+          <input type="hidden" name="label" value="{{ b.label }}">
+          {%- if b.job_id is not none %}<input type="hidden" name="job_id" value="{{ b.job_id }}">{% endif %}
+          {%- if b.value is not none %}<input type="hidden" name="value" value="{{ b.value }}">{% endif %}
+          <button type="submit">{{ b.label }}</button>
+        </form>
+        {%- endfor %}
+      </div>
+    {%- endif %}
+  </div>
+{% else %}
+  <p class="muted">No messages yet. Send a food photo to start.</p>
+{% endfor %}

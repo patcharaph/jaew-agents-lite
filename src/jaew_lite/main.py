@@ -1,4 +1,4 @@
-"""FastAPI app factory and health endpoint."""
+"""FastAPI app factory, health endpoint, and worker lifecycle."""
 
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ from fastapi import FastAPI
 from jaew_lite import __version__
 from jaew_lite.config import Settings, get_settings
 from jaew_lite.db import connect, init_db, schema_version
+from jaew_lite.media import MediaStore
+from jaew_lite.routes_chat import router as chat_router
+from jaew_lite.worker import Workers
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -18,10 +21,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         init_db(settings.database_path)
-        yield
+        workers = Workers(settings)
+        app.state.workers = workers
+        if settings.run_workers:
+            workers.start()
+        try:
+            yield
+        finally:
+            workers.stop()
 
     app = FastAPI(title="jaew-agents-lite", version=__version__, lifespan=lifespan)
     app.state.settings = settings
+    app.state.media = MediaStore(settings.media_dir)
+    app.include_router(chat_router)
 
     @app.get("/healthz")
     def healthz() -> dict:
@@ -29,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             conn.execute("SELECT 1")
             version = schema_version(conn)
+            queued = conn.execute("SELECT COUNT(*) FROM events WHERE status = 'QUEUED'").fetchone()[0]
         finally:
             conn.close()
         return {
@@ -38,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "schema_version": version,
             "ai_provider": settings.ai_provider,
             "review_before_send": settings.review_before_send,
+            "events_queued": queued,
         }
 
     return app

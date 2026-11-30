@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Mock chat · {{ shop_id }}{% endblock %}
+{% block style %}
+  .chat { max-width: 520px; margin: 0 auto; }
+  .feed { display: flex; flex-direction: column; gap: 8px; min-height: 300px; max-height: 65vh;
+          overflow-y: auto; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  .msg { max-width: 82%; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); white-space: pre-wrap; word-wrap: break-word; }
+  .msg.in { align-self: flex-end; background: var(--bubble-in); }
+  .msg.out { align-self: flex-start; background: var(--bubble-out); }
+  .msg .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .msg .buttons form { margin: 0; }
+  .msg img { max-width: 240px; }
+  .composer { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .composer form { display: flex; gap: 8px; }
+  .composer input[type=text] { flex: 1; min-width: 0; }
+  .shop { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+{% endblock %}
+{% block content %}
+<div class="chat">
+  <form class="shop" method="get" onsubmit="location.href='/chat/'+encodeURIComponent(this.s.value.trim().toLowerCase());return false;">
+    <span class="muted">Shop</span>
+    <input type="text" name="s" value="{{ shop_id }}" aria-label="Shop id" pattern="[a-z0-9][a-z0-9\-]{0,39}">
+    <button type="submit">Switch</button>
+  </form>
+  <p class="demo-note">This stands in for LINE. Each action is written to the same intake queue a webhook would use.</p>
+
+  <div class="feed" id="feed" data-shop="{{ shop_id }}">
+    {% include "_feed.html" %}
+  </div>
+
+  <div class="composer">
+    <form method="post" action="/chat/{{ shop_id }}/photo" enctype="multipart/form-data">
+      <input type="hidden" name="event_id" value="{{ form_event_id }}-photo">
+      <input type="file" name="photo" accept="image/*" required aria-label="Food photo">
+      <button class="primary" type="submit">Send photo</button>
+    </form>
+    <form method="post" action="/chat/{{ shop_id }}/text">
+      <input type="hidden" name="event_id" value="{{ form_event_id }}-text">
+      <input type="text" name="text" placeholder="Type a message (try: credits)" maxlength="500" aria-label="Message" autocomplete="off">
+      <button type="submit">Send</button>
+    </form>
+  </div>
+</div>
+<script>
+  // Poll the feed so worker replies appear without a reload.
+  (function () {
+    const feed = document.getElementById("feed");
+    const url = "/chat/" + feed.dataset.shop + "/feed";
+    let last = feed.innerHTML;
+    feed.scrollTop = feed.scrollHeight;
+    setInterval(async function () {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) return;
+        const html = await res.text();
+        if (html !== last) { feed.innerHTML = html; last = html; feed.scrollTop = feed.scrollHeight; }
+      } catch (e) { /* offline: try again next tick */ }
+    }, 1500);
+  })();
+</script>
+{% endblock %}
