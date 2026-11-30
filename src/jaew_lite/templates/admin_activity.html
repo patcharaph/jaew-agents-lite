@@ -1,0 +1,26 @@
+{% extends "admin_base.html" %}
+{% from "_state.html" import state_pill %}
+{% block title %}Admin · Activity{% endblock %}
+{% block content %}
+<h1>Activity log</h1>
+<div class="filters">
+  <a class="btn {{ 'active' if not agent }}" href="/admin/activity">All</a>
+  {% for a in agents %}<a class="btn {{ 'active' if agent == a }}" href="/admin/activity?agent={{ a | urlencode }}">{{ a }}</a>{% endfor %}
+  {% block activity_actions %}{% endblock %}
+</div>
+<div class="panel table-wrap">
+  <table>
+    <thead><tr><th>Time</th><th>Agent</th><th>Action</th><th>Inputs</th><th>Result</th><th>Detail</th></tr></thead>
+    {% for r in rows %}
+      <tr>
+        <td class="muted">{{ r['ts'] }}</td>
+        <td>{{ r['agent'] }}</td>
+        <td>{{ r['action'] }}</td>
+        <td class="muted">{{ r['inputs_summary'] }}</td>
+        <td>{{ state_pill(r['result']) }}</td>
+        <td>{% if r['approval_id'] %}<a href="/admin/approvals/{{ r['approval_id'] }}">#{{ r['approval_id'] }}</a> {% endif %}{{ r['detail'] }}</td>
+      </tr>
+    {% else %}<tr><td colspan="6" class="muted">No activity yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

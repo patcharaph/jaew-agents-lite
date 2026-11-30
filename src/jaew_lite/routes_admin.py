@@ -14,6 +14,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from jaew_lite import credits
+from jaew_lite.activity import recent_activity
+from jaew_lite.approvals import ApprovalQueue, decide, execute, get_approval, list_approvals
 from jaew_lite.config import Settings
 from jaew_lite.deps import SHOP_ID_RE, get_conn, get_settings, templates
 from jaew_lite.jobs import get_job
@@ -181,3 +183,82 @@ def settings_page(request: Request, conn: Conn, settings: AppSettings) -> HTMLRe
 def toggle_review(conn: Conn, on: Annotated[str, Form()]) -> RedirectResponse:
     set_review_before_send(conn, on == "1")
     return _back("/admin/settings")
+
+
+# ---- Layer 2: approval queue, outbox, activity log ---------------------------
+
+APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED", "SENT", "SEND_FAILED"]
+
+
+@router.get("/approvals", response_class=HTMLResponse)
+def approvals_page(request: Request, conn: Conn, status: str | None = "PENDING") -> HTMLResponse:
+    status = status or None
+    if status and status not in APPROVAL_STATUSES:
+        raise HTTPException(status_code=400, detail="unknown status")
+    counts = dict(conn.execute("SELECT status, COUNT(*) FROM approvals GROUP BY status").fetchall())
+    return templates.TemplateResponse(
+        request,
+        "admin_approvals.html",
+        {"items": list_approvals(conn, status), "status": status, "statuses": APPROVAL_STATUSES, "counts": counts},
+    )
+
+
+@router.get("/approvals/{approval_id}", response_class=HTMLResponse)
+def approval_detail(request: Request, approval_id: int, conn: Conn) -> HTMLResponse:
+    a = get_approval(conn, approval_id)
+    if a is None:
+        raise HTTPException(status_code=404)
+    row = conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone()
+    sent = conn.execute("SELECT * FROM outbox WHERE approval_id = ?", (approval_id,)).fetchone()
+    return templates.TemplateResponse(request, "admin_approval.html", {"a": a, "row": row, "sent": sent})
+
+
+@router.post("/approvals/{approval_id}/approve")
+def approval_approve(request: Request, approval_id: int, conn: Conn, admin: Admin) -> RedirectResponse:
+    if not decide(conn, approval_id, approve=True, actor=admin):
+        raise HTTPException(status_code=409, detail="already decided")
+    # The human's approval is what releases the outbound action. Nothing else calls execute().
+    execute(conn, approval_id, request.app.state.outbound_adapters, actor=admin)
+    return _back(f"/admin/approvals/{approval_id}")
+
+
+@router.post("/approvals/{approval_id}/reject")
+def approval_reject(
+    approval_id: int, conn: Conn, admin: Admin, reason: Annotated[str, Form(max_length=300)] = ""
+) -> RedirectResponse:
+    try:
+        ok = decide(conn, approval_id, approve=False, actor=admin, reason=reason)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not ok:
+        raise HTTPException(status_code=409, detail="already decided")
+    return _back(f"/admin/approvals/{approval_id}")
+
+
+@router.post("/approvals/sample")
+def approval_sample(conn: Conn, admin: Admin) -> RedirectResponse:
+    """Demo helper: put one hand-made draft in the queue to try the gate before agents exist."""
+    aid = ApprovalQueue(conn).draft(
+        kind="status_report",
+        agent=f"manual:{admin}",
+        title="Sample status report (manual)",
+        body="This is a hand-made draft used to try the approval gate.\nApproving it records it in the mock team inbox.",
+        inputs="admin clicked 'create sample draft'",
+    )
+    return _back(f"/admin/approvals/{aid}" if aid else "/admin/approvals")
+
+
+@router.get("/outbox", response_class=HTMLResponse)
+def outbox_page(request: Request, conn: Conn) -> HTMLResponse:
+    rows = conn.execute("SELECT * FROM outbox ORDER BY id DESC LIMIT 100").fetchall()
+    return templates.TemplateResponse(request, "admin_outbox.html", {"rows": rows})
+
+
+@router.get("/activity", response_class=HTMLResponse)
+def activity_page(request: Request, conn: Conn, agent: str | None = None) -> HTMLResponse:
+    agents = [r[0] for r in conn.execute("SELECT DISTINCT agent FROM activity_log ORDER BY agent")]
+    return templates.TemplateResponse(
+        request,
+        "admin_activity.html",
+        {"rows": recent_activity(conn, agent=agent or None), "agents": agents, "agent": agent},
+    )

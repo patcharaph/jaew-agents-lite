@@ -1,0 +1,35 @@
+{% extends "admin_base.html" %}
+{% from "_state.html" import state_pill %}
+{% block title %}Admin · Approval #{{ a.id }}{% endblock %}
+{% block content %}
+<h1>Approval #{{ a.id }} {{ state_pill(a.status) }}</h1>
+<div class="grid2">
+  <div class="panel">
+    <h2>{{ a.title }}</h2>
+    <p class="muted">{{ a.kind }} · drafted by <strong>{{ a.agent }}</strong> · {{ a.created_at }}</p>
+    <pre>{{ a.body }}</pre>
+  </div>
+  <div class="panel">
+    {% if a.status == "PENDING" %}
+      <h2>Decision</h2>
+      <p class="muted">Approve sends it through the mock {{ {'status_report': 'team inbox', 'social_post': 'social', 'github_issue': 'GitHub issues'}[a.kind] }} channel. Reject keeps it from ever being sent.</p>
+      <form class="stack" method="post" action="/admin/approvals/{{ a.id }}/approve"><button class="primary">Approve &amp; send</button></form>
+      <form class="stack" method="post" action="/admin/approvals/{{ a.id }}/reject" style="margin-top:12px">
+        <input type="text" name="reason" required minlength="3" maxlength="300" placeholder="Reason (required to reject)" aria-label="Reject reason">
+        <button class="danger">Reject</button>
+      </form>
+    {% else %}
+      <h2>Decision</h2>
+      <table>
+        <tr><th>Decided by</th><td>{{ row['decided_by'] or '—' }}</td></tr>
+        <tr><th>Reason</th><td>{{ row['decision_reason'] or '—' }}</td></tr>
+        <tr><th>Decided at</th><td class="muted">{{ row['decided_at'] or '—' }}</td></tr>
+        <tr><th>Sent</th><td>{{ row['send_result'] or '—' }}</td></tr>
+      </table>
+      {% if sent %}<p>Recorded in mock <strong>{{ sent['channel'] }}</strong> outbox (#{{ sent['id'] }}).</p>{% endif %}
+    {% endif %}
+    {% if a.payload %}<h2>Payload</h2><pre>{{ a.payload | tojson(indent=2) }}</pre>{% endif %}
+  </div>
+</div>
+<p><a href="/admin/approvals">← Back to queue</a></p>
+{% endblock %}
