@@ -3,7 +3,7 @@
 There are deliberately separate loops so a slow AI call never blocks chat replies:
 
 - **chat loop**: claims intake events and runs the bot (fast, no model calls)
-- **generation loop**: claims confirmed jobs and runs the AI pipeline (added in a later milestone)
+- **generation loop**: claims confirmed (QUEUED) jobs and runs the AI pipeline
 
 Each loop uses its own SQLite connection. `*_step()` methods process at most one item
 and are what the tests call directly.
@@ -21,15 +21,22 @@ from jaew_lite.bot import BotContext, handle_event
 from jaew_lite.config import Settings
 from jaew_lite.db import connect, tx
 from jaew_lite.media import MediaStore
+from jaew_lite.pipeline import MAX_EDIT_ATTEMPTS, claim_next_job, fail_job, reap_stale_jobs, run_job
+from jaew_lite.providers import Providers, build_providers
 from jaew_lite.queue import claim_next_event, complete_event, fail_event
 
 log = logging.getLogger("jaew_lite.worker")
 
 
 class Workers:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, providers: Providers | None = None) -> None:
         self.settings = settings
         self.media = MediaStore(settings.media_dir)
+        self.providers = providers or build_providers(settings)
+        # A job lease must outlive the slowest allowed model call (plus the one retry).
+        self.job_lease_seconds = max(
+            settings.lease_seconds, settings.openrouter_timeout_seconds * MAX_EDIT_ATTEMPTS + 60
+        )
         self.worker_id = f"w-{uuid.uuid4().hex[:8]}"
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
@@ -58,10 +65,32 @@ class Workers:
             n += 1
         return n
 
+    def generation_step(self, conn: sqlite3.Connection) -> bool:
+        """Run one confirmed job through the pipeline. Returns False when nothing is queued."""
+        reap_stale_jobs(conn)
+        job = claim_next_job(conn, self.worker_id, self.job_lease_seconds)
+        if job is None:
+            return False
+        try:
+            run_job(conn, job, self.providers, self.media, self.settings)
+        except Exception as exc:  # unexpected bug: never leave credits held
+            log.exception("job %s crashed", job.id)
+            fail_job(conn, job, f"internal error: {type(exc).__name__}", needs_human=True, flag_kind="internal_error")
+        return True
+
+    def drain_generation(self, conn: sqlite3.Connection, limit: int = 100) -> int:
+        n = 0
+        while n < limit and self.generation_step(conn):
+            n += 1
+        return n
+
     # ---- background threads ----
 
     def start(self) -> None:
-        self._threads = [self._spawn("chat-loop", self.chat_step)]
+        self._threads = [
+            self._spawn("chat-loop", self.chat_step),
+            self._spawn("generation-loop", self.generation_step),
+        ]
 
     def stop(self, timeout: float = 5.0) -> None:
         self._stop.set()

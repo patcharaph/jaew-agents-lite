@@ -12,6 +12,7 @@ from jaew_lite.config import Settings, get_settings
 from jaew_lite.db import connect, init_db, schema_version
 from jaew_lite.media import MediaStore
 from jaew_lite.routes_chat import router as chat_router
+from jaew_lite.runtime import review_before_send
 from jaew_lite.worker import Workers
 
 
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             conn.execute("SELECT 1")
             version = schema_version(conn)
             queued = conn.execute("SELECT COUNT(*) FROM events WHERE status = 'QUEUED'").fetchone()[0]
+            review = review_before_send(conn, settings)
         finally:
             conn.close()
         return {
@@ -49,8 +51,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "version": __version__,
             "db": "ok",
             "schema_version": version,
-            "ai_provider": settings.ai_provider,
-            "review_before_send": settings.review_before_send,
+            "ai_provider": app.state.workers.providers.name,
+            "review_before_send": review,
             "events_queued": queued,
         }
 
