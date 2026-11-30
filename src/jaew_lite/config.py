@@ -29,6 +29,19 @@ class Settings(BaseSettings):
     lease_seconds: float = 60.0
     max_upload_bytes: int = 10 * 1024 * 1024
 
+    # Optional TTF/OTF font for the text band (use one with Thai glyphs, e.g. Noto Sans Thai,
+    # to render Thai text). Falls back to Pillow's built-in font.
+    font_path: Path | None = None
+
+    # Mock provider fault injection for demos: none | known | known_once | uncertain
+    mock_failure: Literal["none", "known", "known_once", "uncertain"] = "none"
+
+    # Optional live provider (off by default). Model names are configurable placeholders.
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_image_model: str = "google/gemini-2.5-flash-image"
+    openrouter_text_model: str = "openai/gpt-4o-mini"
+    openrouter_timeout_seconds: float = 90.0
+
     # Read from the conventional unprefixed name. SecretStr keeps it out of reprs/logs.
     openrouter_api_key: SecretStr | None = Field(
         default=None,
